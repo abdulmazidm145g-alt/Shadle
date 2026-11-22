@@ -682,7 +682,7 @@ body{background:#000!important;animation:none!important}
       </div>
     </div>
     <div class="gmain">
-      <div class="gct"><span class="gtag">GAME C</span><h1>Choose your game</h1><p>Tap a game to see how to play</p></div>
+      <div class="gct"><span class="gtag" id="gcTag">GAME C</span><h1>Choose your game</h1><p>Tap a game to see how to play</p></div>
       <div class="gtimer" id="gcTimer" hidden><span class="gtl">Time left</span><b id="gcT">05:00</b><button type="button" class="gbulb" id="gcBulb" aria-label="How to play">&#128161;</button></div>
       <div class="glist" id="gcList"></div>
     </div>
@@ -4348,7 +4348,7 @@ cv.addEventListener('pointermove',function(e){if(S.state==='play'&&cur&&!S.stopp
 ['pointerup','pointercancel'].forEach(function(n){cv.addEventListener(n,function(e){if(cur)cur.up(e.pointerId)})});
 
 /* ===== GAME C (game hub) ===== */
-var GCG=[
+var GCG_C=[
 {n:'Holly: A Christmas Tale Deluxe (2008)',plat:'Flashmuseum',url:'https://flashmuseum.net/game/holly-a-christmas-tale-deluxe-e8h/',c1:'#ff5a7a',c2:'#b3163a',
  how:['গেমটা খুললে আগে Play বা Start বাটনে ক্লিক করুন।','মাউস (ফোনে আঙুল) দিয়ে স্ক্রিনের জিনিসগুলোর ওপর ক্লিক করে খুঁজুন, তুলুন বা ব্যবহার করুন।','আটকে গেলে গেমের ভেতরের Hint বাটন ব্যবহার করুন।','সব ধাপ শেষ করে এগিয়ে যান। আওয়াজ বেশি লাগলে গেমের ভেতরেই Sound বন্ধ করা যায়।']},
 {n:'Zuma Deluxe',plat:'Yandex',url:'https://yandex.com/games/app/zuma-deluxe-original-527211',c1:'#2fd07a',c2:'#0f7a49',
@@ -4362,12 +4362,30 @@ var GCG=[
 {n:'Mostofa Arcade',plat:'RetroGames',url:'https://www.retrogames.cc/arcade-games/cadillacs-dinosaurs-930201-etc.html#',c1:'#ff9a3c',c2:'#8a3b00',
  how:['গেম খুলে কয়েন ঢোকান, তারপর স্টার্ট চেপে খেলা শুরু করুন।','তীর চিহ্নের কী দিয়ে চরিত্র চালান।','আক্রমণ আর লাফের বাটন চেপে ডাইনোসর আর শত্রুদের হারান।','অস্ত্র বা খাবার পড়ে থাকলে তার ওপর দিয়ে গিয়ে তুলে নিন।','কন্ট্রোল গেমের ভেতরের সেটিংসে দেখে নিতে পারেন।']}
 ];
+var GCG=GCG_C,HUBS=[],curHub='C',hubSig='C';
 var gc={sel:0,game:-1,start:0,secs:300,limit:false,act:[],actSig:''};
 function gcOk(i){return !gc.act.length||gc.act.indexOf(i)>=0}
 function lsg(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lss(k,v){try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}}
 gc.start=0;lss('pk-gc-start',null);
 var gg0=lsg('pk-gc-game');gc.game=gg0!==null&&GCG[+gg0]?+gg0:-1;
+function gcKey(){return curHub==='C'?'pk-gc-game':'pk-gc-game-'+curHub}
+function hubById(id){for(var i=0;i<HUBS.length;i++)if(HUBS[i].id===id)return HUBS[i];return null}
+var HCOL=[['#ff5a7a','#b3163a'],['#2fd07a','#0f7a49'],['#2f9bff','#124f9a'],['#ffb02e','#b3500b'],['#a35bff','#4a1a9a'],['#ff9a3c','#8a3b00']];
+var HHOW=['গেমটি খুললে Play বা Start বাটনে ক্লিক করুন।','মাউস বা আঙুল দিয়ে গেমের নিয়ম মেনে খেলুন।','আটকে গেলে গেমের ভেতরের Hint বা Help বাটন দেখুন।','সব ধাপ শেষ করে এগিয়ে যান। শুভকামনা!'];
+function hubSwitch(id){
+  var h=id==='C'?null:hubById(id);if(id!=='C'&&!h)id='C';
+  var sig=id==='C'?'C':id+'|'+JSON.stringify(h.games||[]);
+  if(sig===hubSig&&id===curHub)return;
+  var ch=id!==curHub;curHub=id;hubSig=sig;
+  GCG=h?(h.games||[]).map(function(x,i){var c=HCOL[i%HCOL.length];return{n:String(x.n||'Game'),plat:String(x.plat||'Website'),url:String(x.url||'#'),dl:x.dl?1:0,c1:c[0],c2:c[1],how:(Array.isArray(x.how)&&x.how.length)?x.how:HHOW}}):GCG_C;
+  if(ch){var gv=lsg(gcKey());gc.game=gv!==null&&GCG[+gv]?+gv:-1}
+  else if(gc.game>=GCG.length)gc.game=-1;
+  $('gcTag').textContent='GAME '+id;
+  gc.actSig='#';gc.act=[];
+  gcBuild();gcActiveApply();gcClose();$('gcguide').hidden=true;
+}
+function hubData(id,d){var h=hubById(id)||{};return{heroVideo:String(h.video||''),gcSel:Array.isArray(h.sel)?h.sel:[],gcReset:d.gcReset}}
 function gcBody(g){
   var a=g.dl
     ?'এই গেমটি খেলতে নিচের Play Now বাটনে ক্লিক করুন। এরপর আপনাকে '+g.plat+' নামের একটি প্ল্যাটফর্মে নিয়ে যাওয়া হবে, সেখান থেকে গেমটি নামিয়ে (ডাউনলোড করে) খেলতে হবে। শুধু এই গেমটিই নামিয়ে খেলতে হবে, বাকি সব গেম ব্রাউজারেই খেলা যাবে।'
@@ -4421,7 +4439,7 @@ $('gcguide').addEventListener('pointerdown',function(e){if(e.target===$('gcguide
 $('gpPlay').onclick=function(){
   if(!gcOk(gc.sel)){gcClose();$('gcerr').hidden=false;return}
   var g=GCG[gc.sel];
-  gc.game=gc.sel;lss('pk-gc-game',String(gc.sel));
+  gc.game=gc.sel;lss(gcKey(),String(gc.sel));
   sfx.go();gcClose();gcTick();beat();
   var w=null;try{w=window.open(g.url,'_blank')}catch(e){}
   if(!w)location.href=g.url;
@@ -4455,7 +4473,7 @@ function gcSync(d){
   var sg=arr.join(',');if(sg!==gc.actSig){gc.act=arr;gc.actSig=sg;gcActiveApply()}
   var r=d.gcReset!==undefined?String(d.gcReset):'',seen=lsg('pk-gc-reset');
   if(seen!==r){
-    if(seen!==null){gc.start=0;gc.game=-1;lss('pk-gc-start',null);lss('pk-gc-game',null);gcClose();$('gcguide').hidden=true}
+    if(seen!==null){gc.start=0;gc.game=-1;lss('pk-gc-start',null);lss('pk-gc-game',null);HUBS.forEach(function(h){lss('pk-gc-game-'+h.id,null)});gcClose();$('gcguide').hidden=true}
     lss('pk-gc-reset',r);
   }
   gcTick();
@@ -4524,9 +4542,11 @@ var PK=window.PK={
     S.blockUntil=+d.blockUntil||0;S.blockTotal=+d.blockSecs||0;
     if(m==='block'&&S.blockUntil<=nowS())m='run';
     var h=d.difficulty==='hard',ez=d.difficulty==='easy',changed=(h!==S.hard)||(ez!==S.easy);S.hard=h;S.easy=ez;
-    gcMsg(d);gcSync(d);
-    var gs=d.gameSet==='B'?'B':d.gameSet==='C'?'C':'A',wasC=!!S.gc;
-    if(gs==='C'){var enter=!S.gc;S.gc=true;document.body.classList.add('gcmode');setMode(m);if(enter){var tp0=$('tip');tp0.hidden=true;S.tip=false;tipBusy=false}gcTick();beat();return}
+    HUBS=(Array.isArray(d.hubs)?d.hubs:[]).filter(function(h){return h&&h.id});
+    var gs=d.gameSet==='B'?'B':d.gameSet==='C'?'C':(hubById(d.gameSet)?d.gameSet:'A'),wasC=!!S.gc,isH=gs!=='A'&&gs!=='B'&&gs!=='C';
+    hubSwitch(isH?gs:'C');
+    gcMsg(d);gcSync(isH?hubData(gs,d):d);
+    if(gs==='C'||isH){var enter=!S.gc;S.gc=true;document.body.classList.add('gcmode');setMode(m);if(enter){var tp0=$('tip');tp0.hidden=true;S.tip=false;tipBusy=false}gcTick();beat();return}
     if(wasC){S.gc=false;document.body.classList.remove('gcmode');gcLeave()}
     var setCh=(gs!==S.set)||wasC;
     setMode(m);
@@ -4536,7 +4556,7 @@ var PK=window.PK={
   setSkew:function(v){var ch=Math.abs(v-SKEW)>1500;SKEW=v;if(ch&&lastCtl)PK.applyControl(lastCtl)},
   nowS:nowS,
   setStopped:function(v){PK.applyControl({mode:v?'stop':'run',difficulty:S.easy?'easy':S.hard?'hard':'medium',gameSet:S.set})},
-  info:function(){return{gcGame:(S.gc&&gc.game>=0)?GCG[gc.game].n:'',
+  info:function(){return{hub:S.gc?curHub:'',gcGame:(S.gc&&gc.game>=0)?GCG[gc.game].n:'',
     screen:S.errMsg?'error':S.cMsg?'message':S.mode==='stop'?'verified':S.mode==='error'?'error':S.mode==='block'?'blocked':S.mode==='pend'?'pending':S.gc?'gamec':S.state==='idle'?'start':S.state==='over'?'gameover':'playing',
     puzzleNo:S.idx+1,total:ORDER.length,puzzle:ORDER[S.idx],round:S.round+1,lives:S.lives,level:S.easy?'easy':S.hard?'hard':'medium',set:S.set,
     mobile:/Mobi|Android/i.test(navigator.userAgent)
