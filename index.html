@@ -331,6 +331,18 @@ body.introing #app{animation:none;opacity:0}
   transition:opacity 1s ease,transform 1.3s cubic-bezier(.2,.9,.25,1),filter 1s ease}
 #i2 img.in{opacity:1;transform:none;filter:none}
 #i2 img.off{opacity:0;transform:scale(1.04);filter:blur(4px);transition:opacity .8s ease-in,transform .8s ease-in,filter .8s ease-in}
+/* custom intro (admin): image in the middle / full video */
+#i1 .cm{display:none;width:min(72vw,340px);max-height:60vh;object-fit:contain;opacity:0;transform:scale(.86);transition:opacity 1s ease,transform 1.3s cubic-bezier(.2,.9,.25,1)}
+#i1.cust .cm{display:block}
+#i1.cust.go .cm{opacity:1;transform:none}
+#i1.cust .lg,#i1.cust .pow,#i1.cust .nm,#i1.cust .ln,#i1.cust .sec,#i1.vid .lg,#i1.vid .pow,#i1.vid .nm,#i1.vid .ln,#i1.vid .sec{display:none}
+#i2 img.cu{width:min(80vw,420px);max-height:60vh}
+#intro video.mv{display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .6s ease;pointer-events:none}
+#i1 video.mv{background:#000}
+#i2 video.mv{background:#fff}
+#intro .st.vid video.mv{display:block}
+#intro .st.vid.vgo video.mv{opacity:1}
+#i2.vid img{display:none}
 @media (prefers-reduced-motion:reduce){
   #intro *,#intro{transition-duration:.01s!important;transition-delay:0s!important;animation:none!important}
 }
@@ -600,51 +612,162 @@ body{background:#000!important;animation:none!important}
 <body class="introing">
 <div id="intro" aria-hidden="true">
   <div id="i1" class="st">
+    <img id="i1cm" class="cm" alt="" decoding="async" referrerpolicy="no-referrer">
+    <video id="i1vid" class="mv" playsinline webkit-playsinline preload="auto"></video>
     <div class="lg"><img id="i1img" alt="PK Server logo" decoding="async"></div>
     <div class="pow">Powered by</div>
     <div class="nm">PK Server</div>
     <div class="ln"></div>
     <div class="sec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.4-2.9 8.3-7 10-4.1-1.7-7-5.6-7-10V6l7-3z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg><span>Secured by Mantova</span></div>
   </div>
-  <div id="i2" class="st"><img id="i2img" alt="" decoding="async"></div>
+  <div id="i2" class="st"><video id="i2vid" class="mv" playsinline webkit-playsinline preload="auto"></video><img id="i2img" alt="" decoding="async" referrerpolicy="no-referrer"></div>
 </div>
 <script>
-/* intro: black "Powered by PK Server" -> white logo screen -> game */
+/* intro: Intro 1 (black) -> Intro 2 (white) -> game.
+   Admin panel can set Intro 1 / Intro 2 to a Cloudinary video (embed link or direct .mp4) or a Postimages image link.
+   Video plays fully, then the next one starts. Empty / broken / slow link = the built-in intro below. */
 (function(){
   var B=document.body,I=document.getElementById('intro'),s1=document.getElementById('i1'),s2=document.getElementById('i2'),
-      im1=document.getElementById('i1img'),im2=document.getElementById('i2img');
+      im1=document.getElementById('i1img'),im2=document.getElementById('i2img'),
+      c1=document.getElementById('i1cm'),v1=document.getElementById('i1vid'),v2=document.getElementById('i2vid');
   var L1='https://i.postimg.cc/5NsY4R8Q/pk-initial-circle-logo-template-vector.jpg',
       L2='https://i.postimg.cc/44Dn1F9w/31128-removebg-preview.png',
       FB='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#fff" stroke="#17254a" stroke-width="4"/><text x="32" y="41" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="26" fill="#17254a">PK</text></svg>');
-  var over=false,ready2=false;
+  var FB_KEY='AIzaSyAQB61QWus2fMNS5FNU4nLZCKnU5qONBY4',FB_PROJ='flixory-74271';
+  var over=false,ready2=false,custom2=false,cfg={a:'',b:''},fail=null,wd=null;
   function at(ms,fn){return setTimeout(fn,ms)}
+  function arm(ms){clearTimeout(fail);fail=at(ms,end)}
+  arm(15000);
   im1.onerror=function(){im1.onerror=null;im1.src=FB};
   im1.src=L1;
-  im2.onload=function(){ready2=true};
-  im2.onerror=function(){ready2='err'};
-  im2.src=L2;
+
+  /* ---- link helpers ---- */
+  function pkVid(u){u=String(u||'').trim();
+    var f=u.match(/<iframe[^>]*\ssrc\s*=\s*["']([^"']+)["']/i);if(f)u=f[1].replace(/&amp;/g,'&').trim();
+    var m=u.match(/^https?:\/\/player\.cloudinary\.com\/embed\/?\?(.*)$/i);if(!m)return u;
+    var q={};m[1].split('&').forEach(function(p){var k=p.split('=');q[k[0]]=decodeURIComponent((k[1]||'').replace(/\+/g,' '))});
+    if(!q.cloud_name||!q.public_id)return u;
+    return 'https://res.cloudinary.com/'+q.cloud_name+'/video/upload/f_mp4/'+q.public_id.split('/').map(encodeURIComponent).join('/')+'.mp4'}
+  function kind(u){if(!/^https?:\/\//i.test(u))return '';
+    return (/\.(mp4|webm|ogg|ogv|mov|m4v)(\?|#|$)/i.test(u)||/\/video\/upload\//i.test(u))?'video':'image'}
+
+  /* ---- read intro links from admin (fast REST read, cached copy as backup) ---- */
+  function getCfg(cb){
+    var done=false,cached={a:'',b:''};
+    try{var c=JSON.parse(localStorage.getItem('pk-intro-cfg')||'null');if(c)cached={a:String(c.a||''),b:String(c.b||'')}}catch(e){}
+    function fin(c){if(done)return;done=true;cb(c)}
+    var t=at(1600,function(){fin(cached)});
+    try{
+      fetch('https://firestore.googleapis.com/v1/projects/'+FB_PROJ+'/databases/(default)/documents/control/game?key='+FB_KEY,{cache:'no-store'})
+      .then(function(r){return r.ok?r.json():null})
+      .then(function(j){
+        clearTimeout(t);
+        if(!j){fin(cached);return}
+        var f=j.fields||{},c={a:String((f.intro1&&f.intro1.stringValue)||''),b:String((f.intro2&&f.intro2.stringValue)||'')};
+        try{localStorage.setItem('pk-intro-cfg',JSON.stringify(c))}catch(e){}
+        fin(c)})
+      .catch(function(){clearTimeout(t);fin(cached)});
+    }catch(e){clearTimeout(t);fin(cached)}
+  }
+
+  /* ---- media loading / playing ---- */
+  function track(el){el._st='wait';
+    el.addEventListener(el.tagName==='VIDEO'?'canplay':'load',function(){el._st='ok'});
+    el.addEventListener('error',function(){el._st='err'})}
+  track(c1);track(v1);track(v2);
+  function waitState(el,max,cb,w){w=w||0;
+    if(el._st==='ok')return cb(true);
+    if(el._st==='err'||w>=max)return cb(false);
+    at(100,function(){if(!over)waitState(el,max,cb,w+100)})}
+  function loadVid(v,u){v.muted=true;v.setAttribute('playsinline','');v.preload='auto';v.src=u;try{v.load()}catch(e){}}
+  function playV(v,done){
+    var fin=false,last=-1,still=0;
+    function f(){if(fin)return;fin=true;clearInterval(wd);done()}
+    v.onended=f;v.onerror=f;
+    var d=v.duration;arm(isFinite(d)&&d>0?d*1000+12000:180000);
+    function mutedTry(){v.muted=true;var q=v.play();if(q&&q.catch)q.catch(f)}
+    v.muted=false;var p=v.play();if(p&&p.catch)p.catch(mutedTry);
+    clearInterval(wd);
+    wd=setInterval(function(){ /* stuck video -> move on */
+      if(v.ended){f();return}
+      if(v.currentTime===last){if(++still>=8)f()}else{still=0;last=v.currentTime}},1000);
+  }
+
   function end(){
-    if(over)return;over=true;
+    if(over)return;over=true;clearTimeout(fail);clearInterval(wd);
+    try{v1.pause();v2.pause()}catch(e){}
     B.classList.remove('introing');
     I.classList.add('gone');
     at(900,function(){if(I.parentNode)I.parentNode.removeChild(I)});
   }
-  function stage2(){
+
+  /* ---- stage 1 (black) ---- */
+  function s1Default(){at(150,function(){s1.classList.add('go')});at(3100,function(){s1.classList.add('out')});at(3350,stage2)}
+  function stage1(){
+    if(over)return;
+    var u=cfg.a,k=kind(u);
+    if(k==='video'){
+      waitState(v1,5000,function(ok){
+        if(over)return;
+        if(!ok){s1Default();return}
+        s1.classList.add('vid');
+        playV(v1,function(){s1.classList.add('out');at(700,stage2)});
+        at(60,function(){s1.classList.add('vgo')});
+      });
+    }else if(k==='image'){
+      waitState(c1,4000,function(ok){
+        if(over)return;
+        if(!ok){s1Default();return}
+        s1.classList.add('cust');
+        at(150,function(){s1.classList.add('go')});
+        at(3100,function(){s1.classList.add('out')});
+        at(3350,stage2);
+      });
+    }else s1Default();
+  }
+
+  /* ---- stage 2 (white) ---- */
+  function toDefault2(){custom2=false;im2.classList.remove('cu');ready2=false;im2.src=L2}
+  im2.onload=function(){ready2=true};
+  im2.onerror=function(){if(custom2)toDefault2();else ready2='err'};
+  function waitLogo(w){
+    if(over)return;
+    if(ready2===true)showLogo2();
+    else if(ready2==='err')end();
+    else if(w>=2500){if(custom2){toDefault2();waitLogo(0)}else end()}
+    else at(100,function(){waitLogo(w+100)});
+  }
+  function showLogo2(){
     s2.classList.add('on');
     at(900,function(){im2.classList.add('in')});
     at(3000,function(){im2.classList.remove('in');im2.classList.add('off')});
     at(3850,end);
   }
-  function waitLogo(w){
+  function stage2(){
     if(over)return;
-    if(ready2===true)stage2();
-    else if(ready2==='err'||w>=2500)end();
-    else at(100,function(){waitLogo(w+100)});
+    var u=cfg.b;
+    if(kind(u)==='video'){
+      waitState(v2,5000,function(ok){
+        if(over)return;
+        if(!ok){im2.src=L2;waitLogo(0);return}
+        s2.classList.add('on','vid');
+        playV(v2,function(){s2.classList.remove('vgo');at(750,end)});
+        at(60,function(){s2.classList.add('vgo')});
+      });
+    }else waitLogo(0);
   }
-  at(150,function(){s1.classList.add('go')});
-  at(3100,function(){s1.classList.add('out')});
-  at(3350,function(){waitLogo(0)});
-  at(15000,end);
+
+  /* ---- go ---- */
+  getCfg(function(c){
+    if(over)return;
+    cfg={a:pkVid(c.a),b:pkVid(c.b)};
+    if(kind(cfg.a)==='video')loadVid(v1,cfg.a);
+    else if(kind(cfg.a)==='image'){c1.src=cfg.a}
+    if(kind(cfg.b)==='video'){loadVid(v2,cfg.b);im2.src=L2}   /* logo kept ready as backup */
+    else if(kind(cfg.b)==='image'){custom2=true;im2.classList.add('cu');im2.src=cfg.b}
+    else im2.src=L2;
+    stage1();
+  });
 })();
 </script>
 
